@@ -42,7 +42,17 @@ def fetch_json(url, params):
 
 
 def datify(date_string):
-    return datetime.strptime(date_string, config.datetimeformat)
+    """ parse an API timestamp, None for missing or malformed values
+
+    (metro departures sometimes contain "timePlanned": null)
+    """
+    if not date_string:
+        return None
+    try:
+        return datetime.strptime(date_string, config.datetimeformat)
+    except (TypeError, ValueError):
+        logger.warning('unable to parse timestamp %r', date_string)
+        return None
 
 
 class Departures(dict):
@@ -137,8 +147,9 @@ class Departures(dict):
             for line in stop['lines']:
                 for dep in line['departures']['departure']:
                     deptime = dep['departureTime']
-                    if len(deptime) == 0:
-                        # ignore empty crappy departures
+                    if deptime.get('countdown') is None:
+                        # ignore empty or incomplete departures, the
+                        # countdown is what gets displayed and sorted by
                         continue
 
                     if 'timePlanned' in deptime:

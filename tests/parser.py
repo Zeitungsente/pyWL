@@ -45,6 +45,21 @@ class ParsingTestCase(unittest.TestCase):
         self.assertCountEqual(stations, list(d.keys()))
         self.assertEqual(22, len(d['Karlsplatz']['departures']), 'wrong departure count')
 
+    def test_incomplete_departures(self):
+        """ null timestamps (seen on metro lines) must not break parsing """
+        j = json.loads(self.single_station_json)
+        deps = j['data']['monitors'][0]['lines'][0]['departures']['departure']
+        valid = sum(1 for m in j['data']['monitors'] for line in m['lines']
+                    for dep in line['departures']['departure']
+                    if 'countdown' in dep['departureTime'])
+        deps[0]['departureTime']['timePlanned'] = None
+        deps[1]['departureTime'] = {'timePlanned': None, 'timeReal': None}
+        realtime.fetch_json = fetch_json_stub(json.dumps(j), 200)
+        d = realtime.Departures.get_by_stops([1490])
+        departures = d['Karlsplatz']['departures']
+        self.assertEqual(valid - 1, len(departures))
+        self.assertIsNone(departures[0]['timePlanned'])
+
 
 if __name__ == '__main__':
     unittest.main(verbosity=2)
