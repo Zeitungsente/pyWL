@@ -1,26 +1,13 @@
 import unittest
-from requests import Response
 import json
 from pathlib import Path
 
 from pywl import realtime
 
 
-def json_loads_stub(content):
-    def stub():
-        return json.loads(content)
-
-    return stub
-
-
-def requests_get_stub(json, status_code):
-    def stub(url):
-        response = Response()
-        response._content = json
-        response.url = url
-        response.status_code = status_code
-        response.json = json_loads_stub(json)
-        return response
+def fetch_json_stub(content, status_code):
+    def stub(url, params):
+        return status_code, json.loads(content)
 
     return stub
 
@@ -36,7 +23,7 @@ class ParsingTestCase(unittest.TestCase):
             self.multi_station_json = f.read()
 
     def testParsingSingleStation(self):
-        realtime.requests.get = requests_get_stub(self.single_station_json, 200)
+        realtime.fetch_json = fetch_json_stub(self.single_station_json, 200)
         d = realtime.Departures(0)
 
         d.refresh()
@@ -46,15 +33,16 @@ class ParsingTestCase(unittest.TestCase):
         self.assertEqual(22, len(d['Karlsplatz']['departures']), 'wrong departure count')
 
     def testParsingMultipleStations(self):
-        realtime.requests.get = requests_get_stub(self.multi_station_json, 200)
+        realtime.fetch_json = fetch_json_stub(self.multi_station_json, 200)
         d = realtime.Departures(0)
         d.refresh()
 
         self.assertEqual(7, len(d.keys()))
+        # stops missing in the local database are named by the API response
         stations = [
-            'Erzherzog-Karl-Straße', 'Karlsplatz', 'Ring/Volkstheater U', 'Karl-Meißl-Straße', 'Karl-Bekehrty-Str.',
+            'Erzherzog-Karl-Straße', 'Karlsplatz', 'Dr.-Karl-Renner-Ring', 'Karl-Meißl-Straße', 'Karl-Bekehrty-Straße',
             'Karl-Schwed-Gasse', 'Karl-Popper-Straße']
-        self.assertAlmostEqual(stations, list(d.keys()))
+        self.assertCountEqual(stations, list(d.keys()))
         self.assertEqual(22, len(d['Karlsplatz']['departures']), 'wrong departure count')
 
 
