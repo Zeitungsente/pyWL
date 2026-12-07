@@ -23,7 +23,6 @@ def fetch_json(url, params):
     """ GET url with params, returns (status_code, decoded json or None)
 
     uses urllib instead of requests, so no third party module is needed
-    (requests is not available in the default SailfishOS repositories)
     """
     url = '{}?{}'.format(url, urllib.parse.urlencode(params, doseq=True))
     logger.debug('processing %s', url)
